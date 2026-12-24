@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
         status.setTextSize(20);
         root.addView(status);
         button(root, "BOOST & PLAY", this::pickGame);
+        button(root, "BOOST A GAME WEBSITE", this::pickSite);
         button(root, "Allow Do Not Disturb", () -> {
             if (Build.VERSION.SDK_INT >= 23)
                 startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
@@ -73,7 +74,48 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    private void pickSite() {
+        String[] items = {"bloxd.io", "deadshot.io", "Other website..."};
+        new AlertDialog.Builder(this).setTitle("Choose a website")
+                .setItems(items, (d, i) -> {
+                    if (i < 2) playSite(items[i]);
+                    else askSite();
+                })
+                .show();
+    }
+
+    private void askSite() {
+        SharedPreferences web = getSharedPreferences("web", MODE_PRIVATE);
+        EditText box = new EditText(this);
+        box.setSingleLine(true);
+        box.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        box.setHint("example.io");
+        box.setText(web.getString("last", ""));
+        new AlertDialog.Builder(this).setTitle("Game website").setView(box)
+                .setPositiveButton("Boost & play", (d, i) -> {
+                    String site = box.getText().toString().trim();
+                    if (site.isEmpty()) return;
+                    web.edit().putString("last", site).apply();
+                    playSite(site);
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void playSite(String site) {
+        String url = "https://" + site.replaceFirst("(?i)^https?://", "");
+        applyBoost(getPackageName());
+        startActivity(new Intent(this, GameActivity.class).putExtra("url", url));
+    }
+
     private void boost(String game) {
+        applyBoost(game);
+        Intent launch = getPackageManager().getLaunchIntentForPackage(game);
+        if (launch != null) startActivity(launch);
+    }
+
+    private void applyBoost(String game) {
         ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         long before = freeMb();
         for (ApplicationInfo a : getPackageManager().getInstalledApplications(0))
@@ -98,8 +140,6 @@ public class MainActivity extends Activity {
             Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS_MODE, 0);
             Settings.System.putInt(cr, Settings.System.SCREEN_BRIGHTNESS, 200);
         }
-        Intent launch = getPackageManager().getLaunchIntentForPackage(game);
-        if (launch != null) startActivity(launch);
     }
 
     private boolean canWrite() {
